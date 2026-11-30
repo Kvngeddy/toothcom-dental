@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import type { Patient } from '@/types'
 
-export function usePatients(search: string, locationId: string | null) {
+export function usePatients(search: string, locationId: string | null, sortDirection: 'asc' | 'desc' = 'desc') {
   const [patients, setPatients] = useState<Patient[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -13,7 +13,7 @@ export function usePatients(search: string, locationId: string | null) {
       return
     }
     setLoading(true)
-    let query = supabase.from('patients').select('*, hmo_provider:hmo_providers(name)').order('full_name', { ascending: true })
+    let query = supabase.from('patients').select('*, hmo_provider:hmo_providers(name)').order('created_at', { ascending: sortDirection === 'asc' })
     if (locationId !== 'all') query = query.eq('location_id', locationId)
     if (search.trim()) {
       query = query.ilike('full_name', `%${search.trim()}%`)
@@ -21,7 +21,7 @@ export function usePatients(search: string, locationId: string | null) {
     const { data, error } = await query
     if (!error && data) setPatients(data as Patient[])
     setLoading(false)
-  }, [search, locationId])
+  }, [search, locationId, sortDirection])
 
   useEffect(() => {
     fetchPatients()

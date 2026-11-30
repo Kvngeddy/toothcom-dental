@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, Plus, X, FileSpreadsheet, Upload } from 'lucide-react'
+import { Search, Plus, X, FileSpreadsheet, Upload, ArrowUpDown } from 'lucide-react'
 import readXlsxFile from 'read-excel-file/browser'
 import { usePatients, createPatient, createPatients } from '@/hooks/usePatients'
 import { useAuth } from '@/contexts/AuthContext'
@@ -13,7 +13,8 @@ export default function PatientList() {
   const { selectedLocationId, locations, selectLocation } = useLocation()
   const [allLocations, setAllLocations] = useState(false)
   const patientLocationId = allLocations ? 'all' : selectedLocationId
-  const { patients, loading, refetch } = usePatients(search, patientLocationId)
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
+  const { patients, loading, refetch } = usePatients(search, patientLocationId, sortDirection)
   const [showModal, setShowModal] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const navigate = useNavigate()
@@ -72,6 +73,15 @@ export default function PatientList() {
           <option value="all">All locations</option>
           {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
         </select>
+        <button
+          type="button"
+          onClick={() => setSortDirection((direction) => direction === 'desc' ? 'asc' : 'desc')}
+          className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border-soft)] bg-white px-3 py-2 text-sm font-medium text-slate-text hover:bg-gray-50"
+          title={`Sort by date registered ${sortDirection === 'desc' ? 'ascending' : 'descending'}`}
+        >
+          <ArrowUpDown size={15} />
+          Date: {sortDirection === 'desc' ? 'Newest' : 'Oldest'}
+        </button>
       </div>
 
       {/* Desktop/tablet: table view */}
@@ -85,8 +95,14 @@ export default function PatientList() {
               <th className="px-5 py-3 font-medium">Insurance</th>
               <th className="px-5 py-3 font-medium">Clinic</th>
               <th className="px-5 py-3 font-medium">Phone</th>
-              <th className="px-5 py-3 font-medium">Date of birth</th>
-              <th className="px-5 py-3 font-medium">Added</th>
+              <th className="px-5 py-3 font-medium flex items-center gap-1">
+                Date of birth
+                <ArrowUpDown size={16} className="text-slate-muted" />
+              </th>
+              <th className="px-5 py-3 font-medium flex items-center gap-1">
+                Added
+                <ArrowUpDown size={16} className="text-slate-muted" />
+              </th>
             </tr>
           </thead>
           <tbody>

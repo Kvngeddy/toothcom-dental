@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Loader2, X, Plus } from 'lucide-react'
+import { Download, Loader2, X, Plus, Pencil, Save } from 'lucide-react'
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
 import { supabase } from '@/lib/supabaseClient'
 import type { IntakePayload } from '@/pages/PatientIntakeForm'
@@ -50,6 +50,8 @@ export default function IntakeSubmissionViewer({
   const [doctorNotes, setDoctorNotes] = useState<DoctorNote[]>([])
   const [doctorNoteDraft, setDoctorNoteDraft] = useState('')
   const [savingDoctorNote, setSavingDoctorNote] = useState(false)
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [editingNoteText, setEditingNoteText] = useState('')
   const { staff, isAdmin } = useAuth()
   const canWriteDoctorNotes = staff?.status === 'active' && (staff.role === 'doctor' || staff.role === 'admin')
 
@@ -109,6 +111,30 @@ export default function IntakeSubmissionViewer({
     }
     if (data) setDoctorNotes((notes) => [...notes, data as DoctorNote])
     setDoctorNoteDraft('')
+  }
+
+  async function updateDoctorNote(note: DoctorNote) {
+    const updated = editingNoteText.trim()
+    if (!updated || !staff || note.created_by !== staff.id) return
+    setSavingDoctorNote(true)
+    setError(null)
+    const { data, error: updateError } = await supabase
+      .from('case_note_doctor_notes')
+      .update({ note: updated })
+      .eq('id', note.id)
+      .eq('created_by', staff.id)
+      .select('id, note, created_by, created_at')
+      .single()
+    setSavingDoctorNote(false)
+    if (updateError) {
+      setError(updateError.message)
+      return
+    }
+    if (data) {
+      setDoctorNotes((notes) => notes.map((item) => item.id === data.id ? data as DoctorNote : item))
+      setEditingNoteId(null)
+      setEditingNoteText('')
+    }
   }
 
   async function downloadWordDocument() {
@@ -246,8 +272,27 @@ export default function IntakeSubmissionViewer({
                 <div className="space-y-3">
                   {doctorNotes.map((note) => (
                     <article key={note.id} className="border-b border-[var(--color-border-soft)] pb-3 last:border-0">
-                      <p className="whitespace-pre-wrap text-sm text-slate-text">{note.note}</p>
-                      <p className="mt-1 text-xs text-slate-muted">{new Date(note.created_at).toLocaleString()}</p>
+                      {editingNoteId === note.id ? (
+                        <div className="space-y-2">
+                          <textarea value={editingNoteText} onChange={(event) => setEditingNoteText(event.target.value)} rows={3} className="w-full rounded-lg border border-[var(--color-border-soft)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-clinic-orange)]" />
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => { setEditingNoteId(null); setEditingNoteText('') }} className="rounded-lg border border-[var(--color-border-soft)] px-3 py-1.5 text-xs font-medium">Cancel</button>
+                            <button type="button" onClick={() => void updateDoctorNote(note)} disabled={savingDoctorNote || !editingNoteText.trim()} className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-clinic-orange)] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+                              {savingDoctorNote ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="whitespace-pre-wrap text-sm text-slate-text">{note.note}</p>
+                          <div className="mt-1 flex items-center justify-between gap-3">
+                            <p className="text-xs text-slate-muted">{new Date(note.created_at).toLocaleString()}</p>
+                            {staff?.id === note.created_by && (
+                              <button type="button" onClick={() => { setEditingNoteId(note.id); setEditingNoteText(note.note) }} className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-clinic-orange-dark)]"><Pencil size={12} /> Edit</button>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </article>
                   ))}
                 </div>

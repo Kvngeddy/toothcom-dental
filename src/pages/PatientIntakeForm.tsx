@@ -110,7 +110,7 @@ function TextField({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-gray-700">{label}</label>
+      <label className="mb-1 block text-sm font-medium text-gray-700">{label}{required && <span className="text-red-600"> *</span>}</label>
       <input
         type={type}
         value={value}
@@ -188,6 +188,7 @@ export function PatientIntakeForm({
   const [consentName, setConsentName] = useState("");
   const [consentChecked, setConsentChecked] = useState(false);
   const [dateOfBirthError, setDateOfBirthError] = useState("");
+  const [registrationError, setRegistrationError] = useState("");
 
   function next() { setStep((s) => Math.min(s + 1, totalSteps)); }
   function back() { setStep((s) => Math.max(s - 1, 1)); }
@@ -195,9 +196,41 @@ export function PatientIntakeForm({
   function continueRegistration() {
     if (!registration.dateOfBirth) {
       setDateOfBirthError("Date of birth is required.");
+      setRegistrationError("");
+      return;
+    }
+    if (!registration.sex) {
+      setDateOfBirthError("");
+      setRegistrationError("Sex is required.");
+      return;
+    }
+    if (!registration.homeAddress.trim()) {
+      setDateOfBirthError("");
+      setRegistrationError("Home address is required.");
+      return;
+    }
+    if (!registration.email.trim()) {
+      setDateOfBirthError("");
+      setRegistrationError("Email address is required.");
+      return;
+    }
+    if (!registration.whatsappNo.trim()) {
+      setDateOfBirthError("");
+      setRegistrationError("WhatsApp number is required.");
+      return;
+    }
+    if (!registration.nextOfKinName.trim()) {
+      setDateOfBirthError("");
+      setRegistrationError("Next-of-kin name is required.");
+      return;
+    }
+    if (!registration.nextOfKinPhone.trim()) {
+      setDateOfBirthError("");
+      setRegistrationError("Next-of-kin phone is required.");
       return;
     }
     setDateOfBirthError("");
+    setRegistrationError("");
     next();
   }
 
@@ -241,9 +274,10 @@ export function PatientIntakeForm({
               {dateOfBirthError && <p id="intake-date-of-birth-error" className="mt-1 text-xs text-red-600">{dateOfBirthError}</p>}
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Sex</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Sex <span className="text-red-600">*</span></label>
               <select
                 value={registration.sex}
+                required
                 onChange={(e) => setRegistration({ ...registration, sex: e.target.value as RegistrationValues["sex"] })}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
               >
@@ -253,19 +287,20 @@ export function PatientIntakeForm({
                 <option value="other">Other</option>
               </select>
             </div>
-            <TextField label="Home address" value={registration.homeAddress} onChange={(v) => setRegistration({ ...registration, homeAddress: v })} />
+            <TextField label="Home address" value={registration.homeAddress} onChange={(v) => setRegistration({ ...registration, homeAddress: v })} required />
             <TextField label="Occupation" value={registration.occupation} onChange={(v) => setRegistration({ ...registration, occupation: v })} />
             <TextField label="Office address" value={registration.officeAddress} onChange={(v) => setRegistration({ ...registration, officeAddress: v })} />
-            <TextField label="Email address" type="email" value={registration.email} onChange={(v) => setRegistration({ ...registration, email: v })} />
+            <TextField label="Email address" type="email" value={registration.email} onChange={(v) => setRegistration({ ...registration, email: v })} required />
             <TextField label="Marital status" value={registration.maritalStatus} onChange={(v) => setRegistration({ ...registration, maritalStatus: v })} />
             <TextField label="Office phone" value={registration.officePhone} onChange={(v) => setRegistration({ ...registration, officePhone: v })} />
-            <TextField label="WhatsApp number" value={registration.whatsappNo} onChange={(v) => setRegistration({ ...registration, whatsappNo: v })} />
+            <TextField label="WhatsApp number" value={registration.whatsappNo} onChange={(v) => setRegistration({ ...registration, whatsappNo: v })} required />
             <hr className="my-2 border-gray-100" />
             <p className="text-sm font-medium text-gray-800">Next of kin</p>
-            <TextField label="Name" value={registration.nextOfKinName} onChange={(v) => setRegistration({ ...registration, nextOfKinName: v })} />
+            <TextField label="Name" value={registration.nextOfKinName} onChange={(v) => setRegistration({ ...registration, nextOfKinName: v })} required />
             <TextField label="Address" value={registration.nextOfKinAddress} onChange={(v) => setRegistration({ ...registration, nextOfKinAddress: v })} />
-            <TextField label="Phone" value={registration.nextOfKinPhone} onChange={(v) => setRegistration({ ...registration, nextOfKinPhone: v })} />
+            <TextField label="Phone" value={registration.nextOfKinPhone} onChange={(v) => setRegistration({ ...registration, nextOfKinPhone: v })} required />
           </div>
+          {registrationError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{registrationError}</p>}
           <button
             type="button"
             onClick={continueRegistration}

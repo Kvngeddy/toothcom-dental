@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FileStack, Plus, X, UploadCloud, Loader2, Check, ImagePlus } from 'lucide-react'
+import { FileStack, Plus, X, UploadCloud, Loader2, Check, ImagePlus, Pencil, Save } from 'lucide-react'
 import { useCaseNotes, createCaseNote, fetchCaseNoteXrays, getSignedReadUrl, uploadCaseNotePage, uploadCaseNoteXray, type CaseNoteXray } from '@/hooks/useCaseNotes'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabaseClient'
@@ -24,6 +24,8 @@ export default function CaseNotesTab({ patientId }: { patientId: string }) {
   const [savingDoctorNoteId, setSavingDoctorNoteId] = useState<string | null>(null)
   const [doctorNoteError, setDoctorNoteError] = useState<{ id: string; message: string } | null>(null)
   const [authorNames, setAuthorNames] = useState<Record<string, string>>({})
+  const [editingDoctorNoteId, setEditingDoctorNoteId] = useState<string | null>(null)
+  const [editingDoctorNoteText, setEditingDoctorNoteText] = useState('')
 
   useEffect(() => {
     let active = true
@@ -131,6 +133,30 @@ export default function CaseNotesTab({ patientId }: { patientId: string }) {
     setSavingDoctorNoteId(null)
   }
 
+  async function updateDoctorNote(doctorNote: DoctorNote) {
+    const updated = editingDoctorNoteText.trim()
+    if (!updated || !staff || doctorNote.created_by !== staff.id) return
+
+    setSavingDoctorNoteId(doctorNote.id)
+    setDoctorNoteError(null)
+    const { data, error } = await supabase
+      .from('case_note_doctor_notes')
+      .update({ note: updated })
+      .eq('id', doctorNote.id)
+      .eq('created_by', staff.id)
+      .select('id, case_note_id, note, created_by, created_at')
+      .single()
+
+    if (error) {
+      setDoctorNoteError({ id: doctorNote.case_note_id, message: error.message })
+    } else if (data) {
+      setDoctorNotes((notes) => notes.map((note) => note.id === data.id ? data as DoctorNote : note))
+      setEditingDoctorNoteId(null)
+      setEditingDoctorNoteText('')
+    }
+    setSavingDoctorNoteId(null)
+  }
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
@@ -205,10 +231,36 @@ export default function CaseNotesTab({ patientId }: { patientId: string }) {
                   .filter((doctorNote) => doctorNote.case_note_id === note.id)
                   .map((doctorNote) => (
                     <article key={doctorNote.id} className="border-b border-[var(--color-border-soft)] pb-3 last:border-0">
-                      <p className="whitespace-pre-wrap text-sm text-slate-text">{doctorNote.note}</p>
-                      <p className="mt-1 text-xs text-slate-muted">
-                        {doctorNote.created_by ? authorNames[doctorNote.created_by] ?? 'Staff member' : 'Unknown staff member'} · {new Date(doctorNote.created_at).toLocaleString()}
-                      </p>
+                      {editingDoctorNoteId === doctorNote.id ? (
+                        <div className="space-y-2">
+                          <textarea
+                            value={editingDoctorNoteText}
+                            onChange={(event) => setEditingDoctorNoteText(event.target.value)}
+                            rows={3}
+                            className="w-full rounded-lg border border-[var(--color-border-soft)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-clinic-orange)]"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => { setEditingDoctorNoteId(null); setEditingDoctorNoteText('') }} className="rounded-lg border border-[var(--color-border-soft)] px-3 py-1.5 text-xs font-medium">Cancel</button>
+                            <button type="button" onClick={() => void updateDoctorNote(doctorNote)} disabled={savingDoctorNoteId === doctorNote.id || !editingDoctorNoteText.trim()} className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-clinic-orange)] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+                              {savingDoctorNoteId === doctorNote.id ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="whitespace-pre-wrap text-sm text-slate-text">{doctorNote.note}</p>
+                          <div className="mt-1 flex items-center justify-between gap-3">
+                            <p className="text-xs text-slate-muted">
+                              {doctorNote.created_by ? authorNames[doctorNote.created_by] ?? 'Staff member' : 'Unknown staff member'} · {new Date(doctorNote.created_at).toLocaleString()}
+                            </p>
+                            {staff?.id === doctorNote.created_by && (
+                              <button type="button" onClick={() => { setEditingDoctorNoteId(doctorNote.id); setEditingDoctorNoteText(doctorNote.note) }} className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-clinic-orange-dark)]">
+                                <Pencil size={12} /> Edit
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </article>
                   ))}
                 {note.staff_note?.trim() && !doctorNotes.some((doctorNote) => doctorNote.case_note_id === note.id && doctorNote.note === note.staff_note) && (
