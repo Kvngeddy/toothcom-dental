@@ -23,6 +23,7 @@ export default function CaseNotesTab({ patientId }: { patientId: string }) {
   const [doctorNoteDrafts, setDoctorNoteDrafts] = useState<Record<string, string>>({})
   const [savingDoctorNoteId, setSavingDoctorNoteId] = useState<string | null>(null)
   const [doctorNoteError, setDoctorNoteError] = useState<{ id: string; message: string } | null>(null)
+  const [authorNames, setAuthorNames] = useState<Record<string, string>>({})
 
   useEffect(() => {
     let active = true
@@ -59,6 +60,29 @@ export default function CaseNotesTab({ patientId }: { patientId: string }) {
     })
     return () => { active = false }
   }, [xrays])
+
+  useEffect(() => {
+    let active = true
+    const authorIds = Array.from(new Set([
+      ...doctorNotes.map((doctorNote) => doctorNote.created_by).filter((id): id is string => Boolean(id)),
+      ...caseNotes.map((caseNote) => caseNote.created_by).filter((id): id is string => Boolean(id)),
+    ]))
+
+    if (authorIds.length === 0) {
+      setAuthorNames({})
+      return () => { active = false }
+    }
+
+    void supabase.rpc('get_staff_names', { p_staff_ids: authorIds }).then(({ data }) => {
+      if (!active) return
+      const names = Object.fromEntries(
+        ((data ?? []) as Array<{ id: string; full_name: string }>).map((author) => [author.id, author.full_name]),
+      )
+      setAuthorNames(names)
+    })
+
+    return () => { active = false }
+  }, [caseNotes, doctorNotes])
 
   async function handleXrayUpload(caseNoteId: string, files: FileList | null) {
     if (!files || files.length === 0 || !staff || staff.status !== 'active') return
@@ -182,7 +206,9 @@ export default function CaseNotesTab({ patientId }: { patientId: string }) {
                   .map((doctorNote) => (
                     <article key={doctorNote.id} className="border-b border-[var(--color-border-soft)] pb-3 last:border-0">
                       <p className="whitespace-pre-wrap text-sm text-slate-text">{doctorNote.note}</p>
-                      <p className="mt-1 text-xs text-slate-muted">{new Date(doctorNote.created_at).toLocaleString()}</p>
+                      <p className="mt-1 text-xs text-slate-muted">
+                        {doctorNote.created_by ? authorNames[doctorNote.created_by] ?? 'Staff member' : 'Unknown staff member'} · {new Date(doctorNote.created_at).toLocaleString()}
+                      </p>
                     </article>
                   ))}
                 {note.staff_note?.trim() && !doctorNotes.some((doctorNote) => doctorNote.case_note_id === note.id && doctorNote.note === note.staff_note) && (

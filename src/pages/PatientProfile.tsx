@@ -21,6 +21,7 @@ export default function PatientProfile() {
   const [tab, setTab] = useState<Tab>('info')
   const [loading, setLoading] = useState(true)
   const { canInstall, isInstalled, install } = useInstallApp()
+  const [authorNames, setAuthorNames] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (!id) return
@@ -65,6 +66,24 @@ export default function PatientProfile() {
     void loadProfile()
     return () => { active = false }
   }, [id])
+
+  useEffect(() => {
+    let active = true
+    const authorIds = Array.from(new Set(doctorNotes.map((note) => note.created_by).filter((id): id is string => Boolean(id))))
+    if (authorIds.length === 0) {
+      setAuthorNames({})
+      return () => { active = false }
+    }
+
+    void supabase.rpc('get_staff_names', { p_staff_ids: authorIds }).then(({ data }) => {
+      if (!active) return
+      setAuthorNames(Object.fromEntries(
+        ((data ?? []) as Array<{ id: string; full_name: string }>).map((author) => [author.id, author.full_name]),
+      ))
+    })
+
+    return () => { active = false }
+  }, [doctorNotes])
 
   if (loading) return <p className="text-slate-muted">Loading patient…</p>
   if (!patient) return <p className="text-slate-muted">Patient not found.</p>
@@ -151,7 +170,9 @@ export default function PatientProfile() {
                     {doctorNotes.map((note) => (
                       <article key={note.id} className="border-t border-[var(--color-border-soft)] pt-3 first:border-0 first:pt-0">
                         <p className="whitespace-pre-wrap text-sm text-slate-text">{note.note}</p>
-                        <p className="mt-1 text-xs text-slate-muted">{new Date(note.created_at).toLocaleString()}</p>
+                        <p className="mt-1 text-xs text-slate-muted">
+                          {note.created_by ? authorNames[note.created_by] ?? 'Staff member' : 'Unknown staff member'} · {new Date(note.created_at).toLocaleString()}
+                        </p>
                       </article>
                     ))}
                   </div>
