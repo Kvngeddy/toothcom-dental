@@ -10,7 +10,7 @@ import { GenerateIntakeLinkButton } from '@/components/GeerateIntakeLinkButton'
 type DoctorNote = { id: string; case_note_id: string; note: string; created_by: string | null; created_at: string }
 
 export default function CaseNotesTab({ patientId }: { patientId: string }) {
-  const { caseNotes, loading, refetch } = useCaseNotes(patientId)
+  const { caseNotes, loading, error: caseNotesError, refetch } = useCaseNotes(patientId)
   const { staff } = useAuth()
   const [showNew, setShowNew] = useState(false)
   const [viewing, setViewing] = useState<{ id: string; title: string } | null>(null)
@@ -193,7 +193,13 @@ export default function CaseNotesTab({ patientId }: { patientId: string }) {
   </div>
 </div>
 
-      {!loading && caseNotes.length === 0 && (
+      {caseNotesError && (
+        <p role="alert" className="mb-4 text-sm text-red-700">
+          Could not load case notes: {caseNotesError}
+        </p>
+      )}
+
+      {!loading && !caseNotesError && caseNotes.length === 0 && (
         <div className="border border-dashed border-[var(--color-border-soft)] rounded-xl py-10 text-center text-slate-muted text-sm">
           No case notes scanned yet for this patient.
         </div>

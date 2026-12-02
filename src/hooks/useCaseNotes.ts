@@ -17,15 +17,22 @@ export type CaseNoteXray = {
 export function useCaseNotes(patientId: string) {
   const [caseNotes, setCaseNotes] = useState<CaseNote[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchCaseNotes = useCallback(async () => {
     setLoading(true)
+    setError(null)
     const { data, error } = await supabase
       .from('case_notes')
       .select('*')
       .eq('patient_id', patientId)
       .order('created_at', { ascending: false })
-    if (!error && data) setCaseNotes(data as CaseNote[])
+    if (error) {
+      setCaseNotes([])
+      setError(error.message)
+    } else {
+      setCaseNotes((data as CaseNote[] | null) ?? [])
+    }
     setLoading(false)
   }, [patientId])
 
@@ -33,7 +40,7 @@ export function useCaseNotes(patientId: string) {
     fetchCaseNotes()
   }, [fetchCaseNotes])
 
-  return { caseNotes, loading, refetch: fetchCaseNotes }
+  return { caseNotes, loading, error, refetch: fetchCaseNotes }
 }
 
 export async function createCaseNote(input: {
